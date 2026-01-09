@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<%- include("../partials/head.ejs") %>
+
+<body class="bg-light">
+<%- include("../partials/nav.ejs") %>
+
+<div class="details-container">
+  <h2><%= blog.title %></h2>
+
+  <% if (blog.image) { %>
+    <img src="<%= blog.image %>" style="width:50%;max-height:150px;object-fit:cover;border-radius:10px">
+  <% } %>
+
+  <p class="meta">Posted on <%= blog.createdAt.toDateString() %></p>
+  <div class="body-text"><%- blog.body %></div>
+
+  <div class="action-row">
+    <a href="/blogs" class="back-btn">Back</a>
+
+    <button class="delete-btn delete" data-doc="<%= blog._id %>">🗑 Delete</button>
+
+    <button class="love-btn" data-id="<%= blog._id %>">
+      ❤️ <span id="love-count"><%= blog.likes || 0 %></span>
+    </button>
+
+    <button id="comment-btn">
+      💬 <span id="comment-count"><%= blog.comments.length %></span>
+    </button>
+  </div>
+</div>
+
+<h3>Comments (<span id="comment-count-2"><%= blog.comments.length %></span>)</h3>
+
+<div id="comments">
+  <form id="comment-form">
+    <textarea name="text" required placeholder="Write a comment..."></textarea>
+    <button type="submit">Send</button>
+  </form>
+
+  <ul id="comment-list">
+    <% blog.comments.forEach(c => { %>
+      <li class="comment-item" data-id="<%= c._id %>">
+        <strong><%= c.userName %></strong>
+        <small>• <%= c.createdAt.toLocaleString() %></small>
+
+        <p class="comment-text"><%= c.text %></p>
+
+        <div class="comment-actions">
+          <button class="copy-comment">📋</button>
+          <button class="reply-comment">💬</button>
+
+          <% if (user && c.user.toString() === user._id.toString()) { %>
+            <button class="edit-comment">✏️</button>
+            <button class="delete-comment">🗑</button>
+          <% } %>
+        </div>
+
+        <ul class="reply-list">
+          <% c.replies.forEach(r => { %>
+            <li class="reply-item"><strong><%= r.userName %>:</strong> <%= r.text %></li>
+          <% }) %>
+        </ul>
+      </li>
+    <% }) %>
+  </ul>
+</div>
+
+<script>
+const BLOG_ID = "<%= blog._id %>";
+const CURRENT_USER_ID = "<%= user ? user._id : '' %>";
+</script>
+
+<!-- DELETE BLOG -->
+<script>
+document.querySelector('.delete')?.addEventListener('click', async e => {
+  e.preventDefault();
+  const id = e.target.dataset.doc;
+  const res = await fetch(`/blogs/${id}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (data.redirect) location.href = data.redirect;
+});
+</script>
+
+<!-- LIKE BLOG -->
+<script>
+document.querySelector('.love-btn')?.addEventListener('click', async e => {
+  const res = await fetch(`/blogs/${BLOG_ID}/like`, { method: 'POST' });
+  const data = await res.json();
+  document.getElementById('love-count').textContent = data.likes;
+});
+</script>
+
+<!-- COMMENTS -->
+<script>
+const form = document.getElementById('comment-form');
+const list = document.getElementById('comment-list');
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = form.text.value.trim();
+  if (!text) return;
+
+  const res = await fetch(`/blogs/${BLOG_ID}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text })
+  });
+
+  const data = await res.json();
+  list.insertAdjacentHTML('beforeend', `
+    <li class="comment-item" data-id="${data.comment._id}">
+      <strong>${data.comment.userName}</strong>
+      <small>• just now</small>
+      <p class="comment-text">${data.comment.text}</p>
+      <div class="comment-actions">
+        <button class="copy-comment">📋</button>
+        <button class="reply-comment">💬</button>
+        <button class="edit-comment">✏️</button>
+        <button class="delete-comment">🗑</button>
+      </div>
+      <ul class="reply-list"></ul>
+    </li>
+  `);
+
+  document.getElementById('comment-count').textContent = data.commentsCount;
+  document.getElementById('comment-count-2').textContent = data.commentsCount;
+  form.reset();
+});
+
+document.addEventListener('click', async e => {
+  const li = e.target.closest('.comment-item');
+  if (!li) return;
+
+  const id = li.dataset.id;
+  const textEl = li.querySelector('.comment-text');
+
+  // COPY
+  if (e.target.classList.contains('copy-comment')) {
+    navigator.clipboard.writeText(textEl.textContent);
+  }
+
+  // EDIT
+  if (e.target.classList.contains('edit-comment')) {
+    const textarea = document.createElement('textarea');
+    textarea.value = textEl.textContent;
+    textEl.replaceWith(textarea);
+
+    textarea.addEventListener('blur', async () => {
+      const res = await fetch(`/blogs/${BLOG_ID}/comment/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: textarea.value })
+      });
+      const p = document.createElement('p');
+      p.className = 'comment-text';
+      p.textContent = textarea.value;
+      textarea.replaceWith(p);
+    });
+  }
+
+  // DELETE
+  if (e.target.classList.contains('delete-comment')) {
+    await fetch(`/blogs/${BLOG_ID}/comment/${id}`, { method: 'DELETE' });
+    li.remove();
+  }
+
+  // REPLY
+  if (e.target.classList.contains('reply-comment')) {
+    const reply = prompt('Reply');
+    if (!reply) return;
+
+    await fetch(`/blogs/${BLOG_ID}/comment/${id}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: reply })
+    });
+
+    li.querySelector('.reply-list')
+      .insertAdjacentHTML('beforeend', `<li><strong>You:</strong> ${reply}</li>`);
+  }
+});
+</script>
+
+</body>
+</html>

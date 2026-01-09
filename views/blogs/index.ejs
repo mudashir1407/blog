@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<%- include('../partials/head.ejs') %>
+<body>
+
+  <%- include('../partials/nav.ejs') %>
+
+  <% if (blogs.length === 0) { %>
+    <p>No blogs found.</p>
+  <% } %>
+  
+  <section class="blog-hero">
+    <h1> Blogs</h1>
+    <p>Explore fresh stories, ideas, and inspirations</p>
+  </section>
+  <div class="blogs-grid">
+    <% blogs.forEach(blog => { %>
+      <div class="blog-card">
+  
+        <!-- Blog image with fallback -->
+        <div class="blog-image">
+          <img src="<%= blog.image || 'https://source.unsplash.com/600x400/?nature,tech,random' %>" alt="Blog image">
+        </div>
+  
+        <div class="blog-content">
+          <h3><%= blog.title %></h3>
+          <p class="snippet"><%= blog.snippet || blog.body.substring(0, 120) %>...</p>
+          <div class="meta-info">
+            Posted on <%= blog.createdAt.toDateString() %>
+          </div>
+  
+          <!-- Likes and comments -->
+          <div class="interaction-info">
+            <!-- Like button -->
+            <button class="like-btn" data-id="<%= blog._id %>">
+              ❤️ Like: <span class="like-count"><%= blog.likes || 0 %></span>
+            </button>
+          
+            <!-- Comment link -->
+            <a href="/blogs/<%= blog._id %>#comments">
+              💬 Comments: <%= blog.comments ? blog.comments.length : 0 %>
+            </a>
+          </div>
+          
+  
+          <a href="/blogs/<%= blog._id %>" class="read-btn">Read More</a>
+        </div>
+  
+      </div>
+    <% }) %>
+  </div>
+  
+
+  <%- include('../partials/footer.ejs') %>
+
+  <style>
+    .blogs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      padding: 20px 0;
+    }
+
+    .blog-card {
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .blog-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+    }
+
+    .blog-image img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .blog-content {
+      padding: 15px;
+    }
+
+    .blog-content h3 {
+      margin: 0 0 10px;
+      color: #333;
+    }
+
+    .blog-content .snippet {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    .blog-content .meta-info {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 10px;
+    }
+
+    .read-btn {
+      display: inline-block;
+      padding: 6px 12px;
+      background: crimson;
+      color: #fff;
+      border-radius: 5px;
+      text-decoration: none;
+      font-size: 14px;
+      transition: background 0.3s ease;
+    }
+
+    .read-btn:hover {
+      background: rgb(55, 55, 231);
+    }
+
+    .interaction-info {
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 10px;
+}
+
+.interaction-info span {
+  margin-right: 15px;
+}
+
+  </style>
+
+<script>
+  document.querySelectorAll('.like-btn').forEach(button => {
+    button.addEventListener('click', async (ev) => {
+      const blogId = button.dataset.id;
+  
+      try {
+        const res = await fetch(`/blogs/${blogId}/like`, { method: 'POST' });
+        const data = await res.json();
+  
+        if (data.likes !== undefined) {
+          // update count
+          button.querySelector('.like-count').textContent = data.likes;
+        }
+  
+        // Optional: floating heart animation (like details.ejs)
+        const rect = button.getBoundingClientRect();
+        const clickX = ev.clientX - rect.left;
+        const clickY = ev.clientY - rect.top;
+  
+        const heart = document.createElement('div');
+        heart.className = 'floating-heart';
+        heart.textContent = '💖';
+        heart.style.left = (clickX - 10) + 'px';
+        heart.style.top = (clickY - 18) + 'px';
+        heart.style.opacity = '1';
+  
+        button.appendChild(heart);
+  
+        setTimeout(() => {
+          if (heart && heart.parentNode) heart.parentNode.removeChild(heart);
+        }, 950);
+  
+      } catch (err) {
+        console.error('Like error:', err);
+      }
+    });
+  });
+
+
+  
+
+  </script>
+  
+  
+  
+
+</body>
+</html>

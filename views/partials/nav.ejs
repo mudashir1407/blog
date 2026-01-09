@@ -1,0 +1,100 @@
+
+
+<nav class="main-nav">
+    <div class="nav-container">
+
+        <!-- LOGO -->
+        <div class="nav-logo">
+            <a href="/">
+                <h1>Blog Mudash</h1>
+                <span>A Net Muash Site</span>
+            </a>
+        </div>
+
+        <div class="search-wrapper">
+            <span class="search-icon">🔍</span>
+            <input 
+                type="text"
+                id="live-search"
+                placeholder="Search blogs..."
+                autocomplete="off"
+            >
+            <div id="search-results"></div>
+        </div>
+
+        <!-- NAV LINKS -->
+        <ul class="nav-links">
+            <li><a href="/">Blog</a></li>
+            <li><a href="/about">About</a></li>
+
+            <% if (!user) { %>
+                <li><a href="/register" class="btn-nav">Create Account</a></li>
+                <li><a href="/login">Login</a></li>
+            <% } else { %>
+                <li><a href="/blogs/create">New Blog</a></li>
+                <li><a href="/logout">Logout</a></li>
+            <% } %>
+        </ul>
+
+        <!-- MOBILE MENU -->
+        <div class="menu-btn" id="menu-btn">☰</div>
+
+    </div>
+</nav>
+
+
+
+
+<script>
+    const menuBtn = document.getElementById('menu-btn');
+    const navLinks = document.querySelector('.nav-links');
+
+    menuBtn.addEventListener('click', () => {
+        navLinks.classList.toggle('open');
+    });
+</script>
+
+<script>
+    const searchInput = document.getElementById('live-search');
+    const resultsBox = document.getElementById('search-results');
+    
+    if (searchInput) {
+        searchInput.addEventListener('input', async () => {
+            const query = searchInput.value.trim();
+    
+            if (query.length < 2) {
+                resultsBox.style.display = 'none';
+                resultsBox.innerHTML = '';
+                return;
+            }
+    
+            const res = await fetch(`/blogs/live-search?q=${query}`);
+            const blogs = await res.json();
+    
+            resultsBox.innerHTML = '';
+    
+            if (blogs.length === 0) {
+                resultsBox.innerHTML = `<div class="search-item">No results</div>`;
+            } else {
+                blogs.forEach(blog => {
+                    resultsBox.innerHTML += `
+                        <div class="search-item" onclick="window.location='/blogs/${blog._id}'">
+                            <strong>${blog.title}</strong><br>
+                            <small>${new Date(blog.createdAt).toDateString()}</small>
+                        </div>
+                    `;
+                });
+            }
+    
+            resultsBox.style.display = 'block';
+        });
+    
+        // hide when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-wrapper')) {
+                resultsBox.style.display = 'none';
+            }
+        });
+    }
+    </script>
+    
